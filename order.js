@@ -1,0 +1,1 @@
+console.log("Первый скрипт (order.js)");

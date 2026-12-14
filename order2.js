@@ -1,0 +1,1 @@
+console.log("Второй скрипт (order2.js)");

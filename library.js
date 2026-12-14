@@ -1,9 +1,42 @@
 class Library {
-  constructor({ books, users, loans }) {
+  constructor({ books = [], users = [], loans = [] } = {}) {
     this.books = books;
     this.users = users;
     this.loans = loans;
-    this.currentUser = null; // Убрали автовход, как просили в 4.3
+    this.currentUser = null;
+  }
+
+  async load() {
+    const saved = localStorage.getItem("library");
+    if (saved) {
+      const data = JSON.parse(saved);
+      this.books = data.books;
+      this.users = data.users;
+      this.loans = data.loans;
+      if (data.currentUserId) {
+        this.currentUser = this.users.find(u => u.id === data.currentUserId) || null;
+      }
+      return;
+    }
+
+    const res = await fetch("seed.json");
+    if (!res.ok) {
+      throw new Error(`Статус ${res.status}: не удалось загрузить seed.json`);
+    }
+    const data = await res.json();
+    this.books = data.books;
+    this.users = data.users;
+    this.loans = data.loans;
+  }
+
+  save() {
+    const data = {
+      books: this.books,
+      users: this.users,
+      loans: this.loans,
+      currentUserId: this.currentUser ? this.currentUser.id : null
+    };
+    localStorage.setItem("library", JSON.stringify(data));
   }
 
   find({ query = "", genre = "", sortKey = "", sortDir = 1 } = {}) {
@@ -11,8 +44,8 @@ class Library {
     const q = query.toLowerCase();
 
     if (q) {
-      result = result.filter(b => 
-        b.title.toLowerCase().includes(q) || 
+      result = result.filter(b =>
+        b.title.toLowerCase().includes(q) ||
         b.author.toLowerCase().includes(q)
       );
     }
@@ -40,11 +73,13 @@ class Library {
       throw new Error("Неверный логин или пароль");
     }
     this.currentUser = user;
+    this.save();
     return user;
   }
 
   logout() {
     this.currentUser = null;
+    this.save();
   }
 
   addBook(data) {
@@ -75,6 +110,7 @@ class Library {
       rating: 0
     };
     this.books.push(newBook);
+    this.save();
   }
 
   takeBook(bookId) {
@@ -88,7 +124,7 @@ class Library {
     if (!book.available) {
       throw new Error("Книга уже выдана");
     }
-    
+
     const maxId = this.loans.length > 0 ? Math.max(...this.loans.map(l => l.id)) : 0;
     this.loans.push({
       id: maxId + 1,
@@ -99,6 +135,7 @@ class Library {
       rating: null
     });
     book.available = false;
+    this.save();
   }
 
   getActiveLoans(userId) {
@@ -113,15 +150,17 @@ class Library {
     const loan = this.loans.find(l => l.id === loanId);
     if (!loan) throw new Error("Выдача не найдена");
     if (loan.returnedAt) throw new Error("Книга уже возвращена");
-    
+
     loan.returnedAt = new Date().toISOString().slice(0, 10);
     const book = this.books.find(b => b.id === loan.bookId);
     if (book) book.available = true;
+    this.save();
   }
 
   rateLoan(loanId, rating) {
     const loan = this.loans.find(l => l.id === loanId);
     if (!loan) throw new Error("Выдача не найдена");
     loan.rating = rating;
+    this.save();
   }
 }

@@ -1,8 +1,6 @@
-const library = new Library({ books, users, loans });
-
+const library = new Library();
 const state = { query: "", genre: "", sortKey: "", sortDir: 1 };
 
-// --- Вспомогательные функции ---
 function showMessage(text, isError = false) {
   let msg = document.getElementById("global-message");
   if (!msg) {
@@ -27,11 +25,10 @@ function act(fn) {
   }
 }
 
-// --- Рендер авторизации (4.3) ---
 function renderAuth() {
   const auth = document.getElementById("auth");
   const loginSection = document.getElementById("login");
-  
+
   if (library.currentUser) {
     auth.innerHTML = `Здравствуйте, ${library.currentUser.name}! <button id="logout-btn" type="button">Выйти</button>`;
     document.getElementById("logout-btn").addEventListener("click", () => {
@@ -48,7 +45,6 @@ function renderAuth() {
   }
 }
 
-// --- Рендер каталога ---
 function createRow(book) {
   const tr = document.createElement("tr");
   tr.className = "book";
@@ -85,7 +81,6 @@ function renderCatalog(list) {
   document.querySelector("#books tbody").replaceChildren(...list.map(createRow));
 }
 
-// --- Рендер "Мои книги" ---
 function renderMyBooks() {
   const ul = document.getElementById("my-list");
   if (!library.currentUser) {
@@ -106,16 +101,15 @@ function renderMyBooks() {
   }));
 }
 
-// --- Рендер истории и оценок (4.5) ---
 function renderHistory() {
   const container = document.getElementById("history-container");
-  if (!container) return; 
-  
+  if (!container) return;
+
   if (!library.currentUser) {
     container.innerHTML = "";
     return;
   }
-  
+
   const history = library.getHistory(library.currentUser.id);
   if (history.length === 0) {
     container.innerHTML = "<h3>История</h3><p>Нет возвращённых книг</p>";
@@ -135,7 +129,7 @@ function renderHistory() {
       <button class="rate-btn" data-loan-id="${loan.id}" data-rating="5" type="button">5★</button>`;
     ul.append(li);
   });
-  
+
   container.innerHTML = "<h3>История</h3>";
   container.append(ul);
 }
@@ -146,7 +140,6 @@ function refresh() {
   renderHistory();
 }
 
-// --- Делегирование событий (4.2) ---
 document.querySelector("thead").addEventListener("click", (e) => {
   const th = e.target.closest("th[data-sort]");
   if (!th) return;
@@ -167,7 +160,7 @@ document.querySelector("main").addEventListener("click", (e) => {
     act(() => library.takeBook(id));
     return;
   }
-  
+
   const returnBtn = e.target.closest(".return-btn");
   if (returnBtn) {
     const loanId = Number(returnBtn.dataset.loanId);
@@ -184,7 +177,6 @@ document.querySelector("main").addEventListener("click", (e) => {
   }
 });
 
-// --- Форма входа (4.3) ---
 document.getElementById("login-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const formData = new FormData(e.target);
@@ -200,7 +192,6 @@ document.getElementById("login-form").addEventListener("submit", (e) => {
   }
 });
 
-// --- Форма добавления (4.4) ---
 document.getElementById("add-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target));
@@ -215,20 +206,42 @@ document.getElementById("add-form").addEventListener("submit", (e) => {
   }
 });
 
-// --- Поиск и фильтр ---
 document.querySelector('input[name="q"]').addEventListener("input", (e) => {
   state.query = e.target.value;
   refresh();
 });
+
 document.querySelector('select[name="genre"]').addEventListener("change", (e) => {
   state.genre = e.target.value;
   refresh();
 });
 
-// Запуск
-renderAuth();
+// Задание 5.1: resize
+window.addEventListener("resize", () => {
+  console.log("Ширина окна:", window.innerWidth);
+});
 
-// Создаем контейнер для истории, если его нет
+// Задание 5.1: visibilitychange (возврат прежнего заголовка)
+let previousTitle = document.title;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    document.title = "Вернись";
+  } else {
+    document.title = previousTitle;
+  }
+});
+
+// Задание 5.3: асинхронная инициализация
+async function init() {
+  try {
+    await library.load();
+    renderAuth();
+    refresh();
+  } catch (e) {
+    showMessage("Не удалось загрузить данные: " + e.message, true);
+  }
+}
+
 if (!document.getElementById("history-container")) {
   const mySection = document.getElementById("my");
   const historyDiv = document.createElement("div");
@@ -236,4 +249,4 @@ if (!document.getElementById("history-container")) {
   mySection.append(historyDiv);
 }
 
-refresh();
+init();
