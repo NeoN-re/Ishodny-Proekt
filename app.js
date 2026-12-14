@@ -2,18 +2,20 @@ const library = new Library();
 const state = { query: "", genre: "", sortKey: "", sortDir: 1 };
 
 function showMessage(text, isError = false) {
-  let msg = document.getElementById("global-message");
-  if (!msg) {
-    msg = document.createElement("div");
-    msg.id = "global-message";
-    msg.style.padding = "10px";
-    msg.style.marginBottom = "10px";
-    msg.style.borderRadius = "4px";
-    document.querySelector("main").prepend(msg);
+  let $msg = $("#global-message");
+  if ($msg.length === 0) {
+    $msg = $("<div>", { id: "global-message" });
+    $msg.css({
+      padding: "10px",
+      marginBottom: "10px",
+      borderRadius: "4px"
+    });
+    $("main").prepend($msg);
   }
-  msg.textContent = text;
-  msg.style.color = isError ? "#c00" : "green";
-  msg.style.background = isError ? "#ffebee" : "#e8f5e9";
+  $msg.text(text).css({
+    color: isError ? "#c00" : "green",
+    background: isError ? "#ffebee" : "#e8f5e9"
+  });
 }
 
 function act(fn) {
@@ -26,112 +28,122 @@ function act(fn) {
 }
 
 function renderAuth() {
-  const auth = document.getElementById("auth");
-  const loginSection = document.getElementById("login");
+  const $auth = $("#auth");
+  const $loginSection = $("#login");
 
   if (library.currentUser) {
-    auth.innerHTML = `Здравствуйте, ${library.currentUser.name}! <button id="logout-btn" type="button">Выйти</button>`;
-    document.getElementById("logout-btn").addEventListener("click", () => {
+    $auth.html(`Здравствуйте, ${library.currentUser.name}! <button id="logout-btn" type="button">Выйти</button>`);
+    $("#logout-btn").on("click", () => {
       library.logout();
-      loginSection.classList.add("hidden");
+      $loginSection.addClass("hidden");
       renderAuth();
       refresh();
     });
   } else {
-    auth.innerHTML = `Гость. <button id="login-btn" type="button">Войти</button>`;
-    document.getElementById("login-btn").addEventListener("click", () => {
-      loginSection.classList.toggle("hidden");
+    $auth.html(`Гость. <button id="login-btn" type="button">Войти</button>`);
+    $("#login-btn").on("click", () => {
+      $loginSection.toggleClass("hidden");
     });
   }
 }
 
 function createRow(book) {
-  const tr = document.createElement("tr");
-  tr.className = "book";
-  tr.dataset.id = book.id;
-  tr.dataset.genre = book.genre;
-  tr.dataset.available = book.available;
-
-  const tds = ["title", "author", "year", "genre", "rating"].map(cls => {
-    const td = document.createElement("td");
-    td.className = cls;
-    if (cls === "rating") {
-      const val = Number(book.rating);
-      td.dataset.value = val;
-      td.innerHTML = `<span class="star">${"★".repeat(Math.round(val))}</span>`;
-      if (val >= 4.7) td.classList.add("top");
-    } else {
-      td.textContent = book[cls];
-    }
-    return td;
+  const $tr = $("<tr>", {
+    class: "book",
+    "data-id": book.id,
+    "data-genre": book.genre,
+    "data-available": book.available
   });
 
-  const tdAction = document.createElement("td");
-  const btn = document.createElement("button");
-  btn.className = "take";
-  btn.type = "button";
-  btn.textContent = book.available ? "Взять" : "Выдана";
-  btn.disabled = !book.available;
-  tdAction.append(btn);
-  tr.append(...tds, tdAction);
-  return tr;
+  ["title", "author", "year", "genre", "rating"].forEach(cls => {
+    const $td = $("<td>", { class: cls });
+    if (cls === "rating") {
+      const val = Number(book.rating);
+      $td.data("value", val);
+      $td.html(`<span class="star">${"★".repeat(Math.round(val))}</span>`);
+      if (val >= 4.7) $td.addClass("top");
+    } else {
+      $td.text(book[cls]);
+    }
+    $tr.append($td);
+  });
+
+  const $btn = $("<button>", {
+    class: "take",
+    type: "button",
+    text: book.available ? "Взять" : "Выдана"
+  });
+  $btn.prop("disabled", !book.available);
+  $tr.append($("<td>").append($btn));
+
+  return $tr;
 }
 
 function renderCatalog(list) {
-  document.querySelector("#books tbody").replaceChildren(...list.map(createRow));
+  const $tbody = $("#books tbody");
+  $tbody.empty();
+  list.forEach(book => $tbody.append(createRow(book)));
 }
 
 function renderMyBooks() {
-  const ul = document.getElementById("my-list");
+  const $ul = $("#my-list");
+  $ul.empty();
+
   if (!library.currentUser) {
-    ul.innerHTML = "<li>Войдите, чтобы увидеть свои книги</li>";
+    $ul.append($("<li>").text("Войдите, чтобы увидеть свои книги"));
     return;
   }
+
   const activeLoans = library.getActiveLoans(library.currentUser.id);
   if (activeLoans.length === 0) {
-    ul.innerHTML = "<li>Нет активных выдач</li>";
+    $ul.append($("<li>").text("Нет активных выдач"));
     return;
   }
-  ul.replaceChildren(...activeLoans.map(loan => {
+
+  activeLoans.forEach(loan => {
     const book = library.books.find(b => b.id === loan.bookId);
-    const li = document.createElement("li");
-    li.innerHTML = `${book.title} — взята ${loan.takenAt} 
-      <button class="return-btn" data-loan-id="${loan.id}" type="button">Вернуть</button>`;
-    return li;
-  }));
+    const $li = $("<li>").html(
+      `${book.title} — взята ${loan.takenAt} ` +
+      `<button class="return-btn" data-loan-id="${loan.id}" type="button">Вернуть</button>`
+    );
+    $ul.append($li);
+  });
 }
 
 function renderHistory() {
-  const container = document.getElementById("history-container");
-  if (!container) return;
+  let $container = $("#history-container");
+  if ($container.length === 0) {
+    $container = $("<div>", { id: "history-container" });
+    $("#my").append($container);
+  }
 
   if (!library.currentUser) {
-    container.innerHTML = "";
+    $container.empty();
     return;
   }
 
   const history = library.getHistory(library.currentUser.id);
+  $container.empty();
+
   if (history.length === 0) {
-    container.innerHTML = "<h3>История</h3><p>Нет возвращённых книг</p>";
+    $container.append("<h3>История</h3><p>Нет возвращённых книг</p>");
     return;
   }
 
-  const ul = document.createElement("ul");
+  $container.append("<h3>История</h3>");
+  const $ul = $("<ul>");
   history.forEach(loan => {
     const book = library.books.find(b => b.id === loan.bookId);
-    const li = document.createElement("li");
     const stars = loan.rating ? "★".repeat(loan.rating) : "Без оценки";
-    li.innerHTML = `${book.title} — <span style="color: #e0a800">${stars}</span> 
-      <button class="rate-btn" data-loan-id="${loan.id}" data-rating="1" type="button">1★</button>
-      <button class="rate-btn" data-loan-id="${loan.id}" data-rating="2" type="button">2★</button>
-      <button class="rate-btn" data-loan-id="${loan.id}" data-rating="3" type="button">3★</button>
-      <button class="rate-btn" data-loan-id="${loan.id}" data-rating="4" type="button">4★</button>
-      <button class="rate-btn" data-loan-id="${loan.id}" data-rating="5" type="button">5★</button>`;
-    ul.append(li);
+    const $li = $("<li>").html(
+      `${book.title} — <span style="color: #e0a800">${stars}</span> ` +
+      [1,2,3,4,5].map(n =>
+        `<button class="rate-btn" data-loan-id="${loan.id}" data-rating="${n}" type="button">${n}★</button>`
+      ).join(" ")
+    );
+    $ul.append($li);
   });
-
-  container.innerHTML = "<h3>История</h3>";
-  container.append(ul);
+  $container.append($ul);
 }
 
 function refresh() {
@@ -140,10 +152,9 @@ function refresh() {
   renderHistory();
 }
 
-document.querySelector("thead").addEventListener("click", (e) => {
-  const th = e.target.closest("th[data-sort]");
-  if (!th) return;
-  const key = th.dataset.sort;
+// --- Делегирование событий (jQuery) ---
+$("thead").on("click", "th[data-sort]", function() {
+  const key = $(this).data("sort");
   if (state.sortKey === key) {
     state.sortDir *= -1;
   } else {
@@ -153,77 +164,78 @@ document.querySelector("thead").addEventListener("click", (e) => {
   refresh();
 });
 
-document.querySelector("main").addEventListener("click", (e) => {
-  const takeBtn = e.target.closest(".take");
-  if (takeBtn && !takeBtn.disabled) {
-    const id = Number(takeBtn.closest("tr").dataset.id);
-    act(() => library.takeBook(id));
-    return;
-  }
-
-  const returnBtn = e.target.closest(".return-btn");
-  if (returnBtn) {
-    const loanId = Number(returnBtn.dataset.loanId);
-    act(() => library.returnBook(loanId));
-    return;
-  }
-
-  const rateBtn = e.target.closest(".rate-btn");
-  if (rateBtn) {
-    const loanId = Number(rateBtn.dataset.loanId);
-    const rating = Number(rateBtn.dataset.rating);
-    act(() => library.rateLoan(loanId, rating));
-    return;
-  }
+$("main").on("click", ".take", function() {
+  if ($(this).prop("disabled")) return;
+  const id = Number($(this).closest("tr").data("id"));
+  act(() => library.takeBook(id));
 });
 
-document.getElementById("login-form").addEventListener("submit", (e) => {
+$("main").on("click", ".return-btn", function() {
+  const loanId = Number($(this).data("loan-id"));
+  act(() => library.returnBook(loanId));
+});
+
+$("main").on("click", ".rate-btn", function() {
+  const loanId = Number($(this).data("loan-id"));
+  const rating = Number($(this).data("rating"));
+  act(() => library.rateLoan(loanId, rating));
+});
+
+$("#login-form").on("submit", function(e) {
   e.preventDefault();
-  const formData = new FormData(e.target);
+  const $form = $(this);
+  const login = $form.find('input[name="login"]').val();
+  const password = $form.find('input[name="password"]').val();
   try {
-    library.login(formData.get("login"), formData.get("password"));
-    document.getElementById("login-error").textContent = "";
-    document.getElementById("login").classList.add("hidden");
-    e.target.reset();
+    library.login(login, password);
+    $("#login-error").text("");
+    $("#login").addClass("hidden");
+    $form[0].reset();
     renderAuth();
     refresh();
   } catch (err) {
-    document.getElementById("login-error").textContent = err.message;
+    $("#login-error").text(err.message);
   }
 });
 
-document.getElementById("add-form").addEventListener("submit", (e) => {
+$("#add-form").on("submit", function(e) {
   e.preventDefault();
-  const data = Object.fromEntries(new FormData(e.target));
+  const $form = $(this);
+  const data = {
+    title: $form.find('input[name="title"]').val(),
+    author: $form.find('input[name="author"]').val(),
+    year: $form.find('input[name="year"]').val(),
+    genre: $form.find('select[name="genre"]').val(),
+    available: $form.find('input[name="available"]').prop("checked") ? "on" : ""
+  };
   try {
     library.addBook(data);
-    document.getElementById("add-error").textContent = "";
-    e.target.reset();
+    $("#add-error").text("");
+    $form[0].reset();
     refresh();
     showMessage("Книга успешно добавлена");
   } catch (err) {
-    document.getElementById("add-error").textContent = err.message;
+    $("#add-error").text(err.message);
   }
 });
 
-document.querySelector('input[name="q"]').addEventListener("input", (e) => {
-  state.query = e.target.value;
+$('input[name="q"]').on("input", function() {
+  state.query = $(this).val();
   refresh();
 });
 
-document.querySelector('select[name="genre"]').addEventListener("change", (e) => {
-  state.genre = e.target.value;
+$('select[name="genre"]').on("change", function() {
+  state.genre = $(this).val();
   refresh();
 });
 
-// Задание 5.1: resize
-window.addEventListener("resize", () => {
+// --- Задание 5.1 (jQuery) ---
+$(window).on("resize", function() {
   console.log("Ширина окна:", window.innerWidth);
 });
 
-// Задание 5.1: visibilitychange (возврат прежнего заголовка)
 let previousTitle = document.title;
-document.addEventListener("visibilitychange", () => {
+$(document).on("visibilitychange", function() {
   if (document.hidden) {
     document.title = "Вернись";
   } else {
@@ -231,7 +243,7 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
-// Задание 5.3: асинхронная инициализация
+// --- Инициализация ---
 async function init() {
   try {
     await library.load();
@@ -240,13 +252,6 @@ async function init() {
   } catch (e) {
     showMessage("Не удалось загрузить данные: " + e.message, true);
   }
-}
-
-if (!document.getElementById("history-container")) {
-  const mySection = document.getElementById("my");
-  const historyDiv = document.createElement("div");
-  historyDiv.id = "history-container";
-  mySection.append(historyDiv);
 }
 
 init();
